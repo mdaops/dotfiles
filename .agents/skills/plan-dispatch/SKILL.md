@@ -9,6 +9,9 @@ Preserve the small functional boundaries agreed during planning. Choose one work
 on dependencies, ownership and overlapping changes; do not assume parallel execution is better.
 Workers execute the agreed design within existing authorization and report evidence that challenges
 it. Do not add routine user approval gates or silently replace agreed contracts and invariants.
+Feature flags and architecture choices are not routine: workers raise them before building, as
+authoring-philosophy's "Decisions that go to the user" describes, and coordinators take them to the
+user rather than deciding them.
 
 Before writing planning Markdown, read [formatting rules](../plan-write/formatting.md).
 Run its readability checker on all task-changed Markdown before reporting completion or

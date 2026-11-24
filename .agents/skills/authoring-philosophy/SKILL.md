@@ -15,6 +15,16 @@ Make boundaries deliberate: inputs, trust, ownership, invariants and error trans
 
 Explain choices through the goal, constraints, mechanism, evidence and material tradeoffs. Distinguish documented intent, verified behavior and inferred rationale. Do not invent a historical reason or defend your own implementation merely because you wrote it. Reconsider or recommend removing code when its justification no longer holds.
 
+## Decisions that go to the user
+
+Bring these to the user before building them, through the coordinator when there is one. Raise each as its own question, naming the existing precedent and giving a recommendation:
+
+- adding, renaming or removing a feature flag;
+- an architecture choice the codebase does not already make: a new pattern, table, trigger, queue, background loop, service, dependency or abstraction layer;
+- making one component conform to another's contract, such as translating one engine's plan or output into another's format.
+
+A review finding, a repository rule or a design document that suggests one of these is a reason to ask, not authorization. Approval of a larger design does not cover a choice it did not call out.
+
 Apply this philosophy during authoring; the why, how and teach skills are complementary ways to examine work. Their explanation requests do not independently authorize code edits. If the user also requests a change, honor that scope.
 
 ## Workers and coordinators
