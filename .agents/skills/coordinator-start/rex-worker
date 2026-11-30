@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+# rex-worker: one command per coordinator runtime step in Rex. See rex.md beside this script.
+#
+#   rex-worker session <repository-id> <coord-id> [session-label]
+#   rex-worker launch  <coord-id> <worker-id> <checkout> <source> [--model M] [--handoff H]
+#                      [--sender-only] [-- <agent argv...>]
+#   rex-worker consent <coord-id> <worker-id>
+#   rex-worker bind    <coord-id> <worker-id>
+#   rex-worker status  <coord-id>
+#   rex-worker close   <coord-id> <worker-id>
+#
+# Needs PLANS_DIR. `session` and `bind` also need HERDSMAN_DIR. Each command prints one JSON object.
+# The registry lives at $PLANS_DIR/local/rex/<coord-id>.json and feeds Herdsman's Rex observer.
+set -euo pipefail
+
+die() { printf 'rex-worker: %s\n' "$*" >&2; exit 1; }
+: "${PLANS_DIR:?set PLANS_DIR to the plans checkout}"
+
+registry_of() { printf '%s/local/rex/%s.json' "$PLANS_DIR" "$1"; }
+
+# write_registry FILE JQ-FILTER [jq args...]: atomic in-place update.
+write_registry() {
+  local file=$1 filter=$2; shift 2
+  local tmp; tmp=$(mktemp "$file.XXXXXX")
+  jq "$@" "$filter" "$file" >"$tmp" && mv "$tmp" "$file"
+}
+
+session_id_for() { # label -> session id, or empty; fails when the label is ambiguous
+  local ids; ids=$(rex ls --json | jq -r --arg l "$1" '.sessions[] | select(.label == $l) | .session_id')
+  [ "$(printf '%s' "$ids" | grep -c .)" -le 1 ] || die "several sessions are labelled $1; use a prefixed label"
+  printf '%s' "$ids"
+}
+
+registered_session() { # coord-id -> live session id from its registry
+  local reg; reg=$(registry_of "$1")
+  [ -f "$reg" ] || die "no registry for $1; run: rex-worker session <repository-id> $1"
+  local sid; sid=$(session_id_for "$(jq -r .session_label "$reg")")
+  [ -n "$sid" ] || die "session $(jq -r .session_label "$reg") is not running; run rex-worker session again"
+  printf '%s' "$sid"
+}
+
+windows() { rex window ls -s "$1" --json; }
+blocks() { rex block ls -s "$1" --json; }
+
+cmd_session() {
+  [ $# -ge 2 ] || die "usage: session <repository-id> <coord-id> [session-label]"
+  : "${HERDSMAN_DIR:?set HERDSMAN_DIR to the verified Herdsman checkout}"
+  local repo=$1 coord=$2 label=${3:-$2} reg sid created=false observer=running pruned='[]'
+  reg=$(registry_of "$coord")
+  mkdir -p "$(dirname "$reg")"
+
+  sid=$(session_id_for "$label")
+  if [ -z "$sid" ]; then
+    sid=$(rex new "$label" -c "$PLANS_DIR" --window Coordinator --json | jq -er .session_id)
+    created=true
+  fi
+
+  [ -f "$reg" ] || printf '{"workers":{}}\n' >"$reg"
+  local receiver
+  receiver=$(npm --prefix "$HERDSMAN_DIR" --silent run coordinator -- label "$repo" "$coord") ||
+    die "Herdsman could not name the receiver for $repo $coord"
+  write_registry "$reg" '.repository = $r | .coordinator = $c | .session_label = $l
+    | .label = $rl | .workers = (.workers // {}) | del(.herdsman_dir)' \
+    --arg r "$repo" --arg c "$coord" --arg l "$label" --arg rl "$receiver"
+
+  # Drop workers whose blocks no longer exist in the session (closed, or lost to a restart).
+  local live; live=$(blocks "$sid" | jq -c '[.blocks[].block_id]')
+  pruned=$(jq -c --argjson live "$live" \
+    '[.workers | to_entries[] | select(.key as $b | $live | index($b) | not) | .value.id]' "$reg")
+  write_registry "$reg" '.workers |= with_entries(select(.key as $b | $live | index($b)))' \
+    --argjson live "$live"
+
+  # Keep exactly one live observer; a kept-open window whose program ended is replaced.
+  local obs_window obs_block
+  obs_window=$(windows "$sid" | jq -r '[.windows[] | select(.label == "observer")][0].window_id // empty')
+  if [ -n "$obs_window" ]; then
+    obs_block=$(blocks "$sid" | jq -r --arg w "$obs_window" '[.blocks[] | select(.window_id == $w)][0].block_id')
+    if ! rex block call -s "$sid" -b "$obs_block" process | jq -e '.child != null' >/dev/null; then
+      rex window close -s "$sid" "$obs_window" >/dev/null
+      obs_window=
+    fi
+  fi
+  if [ -z "$obs_window" ]; then
+    rex window new observer -s "$sid" -c "$PLANS_DIR" --focus=false --keep-open --json \
+      -- env REX_WORKERS="$reg" rex do -s "$sid" "$HERDSMAN_DIR/rex/observer.lua" >/dev/null
+    observer=started
+  fi
+
+  jq -n --arg s "$sid" --arg r "$reg" --arg o "$observer" --argjson c "$created" \
+    --argjson p "$pruned" '{session_id: $s, created: $c, registry: $r, observer: $o, pruned: $p}'
+}
+
+screen_of() { rex capture -s "$1" -b "$2" --trim 2>/dev/null || true; }
+CHANNEL_WARNING="WARNING: Loading development channels"
+TRUST_PROMPT="Is this a project you created or one you trust"
+
+# Confirms the development-channel warning once, after checking the target, its command, the
+# MCP server and the exact screen. Run it only as `rex-worker consent`: the user's authority is a
+# Claude Code permission rule allowing that command, which no agent can create for itself.
+consent() {
+  local worker=$1 sid=$2 block=$3 fg argv screen args
+  fg=$(rex block call -s "$sid" -b "$block" process | jq -r '.foreground.pid')
+  argv=$(ps -o args= -p "$fg" 2>/dev/null)
+  args=$(claude mcp get herdsman 2>/dev/null | sed -n 's/^ *Args: //p')
+  screen=$(screen_of "$sid" "$block")
+  if [[ $argv != *"--dangerously-load-development-channels server:herdsman "* ]] ||
+    [[ $args != *"$HERDSMAN_DIR/src/cc.ts"* ]] ||
+    ! grep -q "Channels: server:herdsman *$" <<<"$screen" ||
+    [ "$(grep -c 'Channels:' <<<"$screen")" != 1 ] ||
+    ! grep -q "❯ 1. I am using this for local development" <<<"$screen"; then
+    echo refused; return
+  fi
+  rex send-key -s "$sid" -b "$block" enter >/dev/null
+  mkdir -p "$PLANS_DIR/local/herdsman"
+  jq -nc --arg w "$worker" --arg b "$block" --arg a "$argv" \
+    '{at: (now | todate), worker: $w, block: $b, argv: $a, confirmations: 1}' \
+    >>"$PLANS_DIR/local/herdsman/setup-evidence.jsonl"
+  echo confirmed
+}
+
+cmd_consent() {
+  [ $# -eq 2 ] || die "usage: consent <coord-id> <worker-id>"
+  : "${HERDSMAN_DIR:?set HERDSMAN_DIR to the verified Herdsman checkout}"
+  local coord=$1 worker=$2 reg sid block state bound=false i
+  reg=$(registry_of "$coord")
+  sid=$(registered_session "$coord")
+  block=$(jq -r --arg w "$worker" '.workers | to_entries[] | select(.value.id == $w) | .key' "$reg")
+  [ -n "$block" ] || die "worker $worker is not registered"
+  grep -qF "$CHANNEL_WARNING" <<<"$(screen_of "$sid" "$block")" || die "worker $worker is not at the channel warning"
+  state=$(consent "$worker" "$sid" "$block")
+  if [ "$state" = confirmed ]; then
+    for i in $(seq 1 20); do
+      if (cmd_bind "$coord" "$worker") >/dev/null 2>&1; then bound=true; break; fi
+      rex wait -s "$sid" "$block" --for 1s >/dev/null 2>&1 || true
+    done
+  fi
+  jq -n --arg w "$worker" --arg c "$state" --argjson b "$bound" '{worker: $w, consent: $c, bound: $b}'
+}
+
+# Waits up to $3 seconds for a screen to show any of the remaining patterns; prints the match.
+wait_screen() {
+  local sid=$1 block=$2 secs=$3 screen pattern i; shift 3
+  for ((i = 0; i < secs * 2; i++)); do
+    screen=$(screen_of "$sid" "$block")
+    for pattern in "$@"; do
+      grep -qF "$pattern" <<<"$screen" && { printf '%s' "$pattern"; return; }
+    done
+    rex wait -s "$sid" "$block" --for 500ms >/dev/null 2>&1 || true
+  done
+}
+
+cmd_launch() {
+  [ $# -ge 4 ] || die "usage: launch <coord-id> <worker-id> <checkout> <source> [--model M] [--sender-only] [-- argv...]"
+  local coord=$1 worker=$2 checkout=$3 source=$4 model="" handoff="" receive=true reg sid out block window
+  shift 4
+  local argv=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --model) model=$2; shift 2 ;;
+      --handoff) handoff=$2; shift 2 ;;
+      --sender-only) receive=false; shift ;;
+      --) shift; argv=("$@"); break ;;
+      *) die "unknown launch option $1" ;;
+    esac
+  done
+  [[ $worker =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die "worker ID must match [a-z][a-z0-9_-]{0,31}"
+  [ -d "$checkout" ] || die "checkout $checkout does not exist"
+  [ -f "$PLANS_DIR/$source" ] || die "source $source is not a file in $PLANS_DIR"
+  reg=$(registry_of "$coord")
+  sid=$(registered_session "$coord")
+  if jq -e --arg w "$worker" '.workers[] | select(.id == $w)' "$reg" >/dev/null; then
+    die "worker $worker is already registered; close it first"
+  fi
+  if [ ${#argv[@]} -eq 0 ]; then
+    # The channel flag takes a list, so it must precede another option, never the prompt.
+    argv=(claude)
+    $receive && argv+=(--dangerously-load-development-channels server:herdsman)
+    [ -n "$model" ] && argv+=(--model "$model")
+    argv+=("Read $PLANS_DIR/$source and follow it.")
+  else
+    receive=false
+  fi
+
+  out=$(rex window new "$worker" -s "$sid" -c "$checkout" --focus=false --keep-open --json -- "${argv[@]}")
+  window=$(printf '%s' "$out" | jq -er .window_id)
+  block=$(printf '%s' "$out" | jq -er '.block_ids[0]')
+  write_registry "$reg" '.workers[$b] = {id: $w, source: $s, window_id: $win}
+    + (if $h == "" then {} else {handoff: $h} end)' \
+    --arg b "$block" --arg w "$worker" --arg s "$source" --arg win "$window" --arg h "$handoff"
+
+  local consent_state=not-needed bound=false seen
+  if $receive; then
+    seen=$(wait_screen "$sid" "$block" 20 "$CHANNEL_WARNING" "$TRUST_PROMPT")
+    case $seen in
+      "$TRUST_PROMPT") consent_state=trust-pending ;;
+      "$CHANNEL_WARNING") consent_state=pending ;;
+      *) consent_state=not-shown ;;
+    esac
+    if [ "$consent_state" = not-shown ]; then
+      local i
+      for i in $(seq 1 20); do
+        if (cmd_bind "$coord" "$worker") >/dev/null 2>&1; then bound=true; break; fi
+        rex wait -s "$sid" "$block" --for 1s >/dev/null 2>&1 || true
+      done
+    fi
+  fi
+  jq -n --arg s "$sid" --arg w "$window" --arg b "$block" --arg c "$consent_state" \
+    --argjson r "$receive" --argjson bd "$bound" \
+    '{session_id: $s, window_id: $w, block_id: $b, receives: $r, consent: $c, bound: $bd}'
+}
+
+# Binds the Herdsman receiver running inside a worker's tab under the worker's name, so the
+# coordinator can wake it. The receiver is the unbound herdsman client whose process descends
+# from the tab's program. It connects once the agent is past its startup prompts.
+cmd_bind() {
+  [ $# -eq 2 ] || die "usage: bind <coord-id> <worker-id>"
+  : "${HERDSMAN_DIR:?set HERDSMAN_DIR to the verified Herdsman checkout}"
+  local coord=$1 worker=$2 reg sid block roots client pid p matches=""
+  reg=$(registry_of "$coord")
+  sid=$(registered_session "$coord")
+  block=$(jq -r --arg w "$worker" '.workers | to_entries[] | select(.value.id == $w) | .key' "$reg")
+  [ -n "$block" ] || die "worker $worker is not registered"
+  roots=$(rex block call -s "$sid" -b "$block" process |
+    jq -r '[.child.pid, .foreground.pid] | map(select(. != null)) | join(" ")')
+  [ -n "$roots" ] || die "worker $worker has no running program"
+  while read -r client pid; do
+    p=$pid
+    while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+      case " $roots " in *" $p "*) matches="$matches $client"; break ;; esac
+      p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    done
+  done < <(rex client ls --json |
+    jq -r '.clients[] | select(.info.name == "herdsman" and (.info.label // "") == "")
+      | "\(.client_id) \(.principal.pid)"')
+  set -- $matches
+  [ $# -eq 1 ] || die "found $# unbound receivers in worker $worker's tab; it may still be at a startup prompt"
+  npm --prefix "$HERDSMAN_DIR" --silent run coordinator -- \
+    bind-worker "$1" "$(jq -r .repository "$reg")" "$worker" "$PLANS_DIR" >&2
+  jq -n --arg w "$worker" --arg c "$1" '{bound: $w, rex_client: $c}'
+}
+
+cmd_status() {
+  [ $# -eq 1 ] || die "usage: status <coord-id>"
+  local reg sid block id
+  reg=$(registry_of "$1")
+  sid=$(registered_session "$1")
+  while IFS=$'\t' read -r block id; do
+    [ -n "$block" ] || continue
+    { rex block call -s "$sid" -b "$block" program_status 2>/dev/null || echo '{"gone":true}'; } |
+      jq -c --arg b "$block" --arg w "$id" '{id: $w, block_id: $b} + if .gone then {state: "gone"}
+        else ((.records // []) | map(select((.id // "") == "")) | .[0] // {}
+          | {state: (.state // "none")} + ({kind, msg} | with_entries(select(.value != null)))) end' |
+      while read -r line; do
+        # Startup prompts report no status; name the ones a coordinator must surface.
+        if [ "$(jq -r .state <<<"$line")" = none ]; then
+          local screen; screen=$(screen_of "$sid" "$block")
+          grep -qF "$CHANNEL_WARNING" <<<"$screen" && line=$(jq -c '.state = "consent-pending"' <<<"$line")
+          grep -qF "$TRUST_PROMPT" <<<"$screen" && line=$(jq -c '.state = "trust-pending"' <<<"$line")
+        fi
+        printf '%s\n' "$line"
+      done
+  done < <(jq -r '.workers | to_entries[] | [.key, .value.id] | @tsv' "$reg") | jq -s .
+}
+
+cmd_close() {
+  [ $# -eq 2 ] || die "usage: close <coord-id> <worker-id>"
+  local coord=$1 worker=$2 reg sid block window others
+  reg=$(registry_of "$coord")
+  sid=$(registered_session "$coord")
+  block=$(jq -r --arg w "$worker" '.workers | to_entries[] | select(.value.id == $w) | .key' "$reg")
+  [ -n "$block" ] || die "worker $worker is not registered"
+  window=$(jq -r --arg b "$block" '.workers[$b].window_id' "$reg")
+
+  local present
+  present=$(windows "$sid" | jq -r --arg w "$window" '[.windows[] | select(.window_id == $w)] | length')
+  others=$(blocks "$sid" | jq -r --arg w "$window" --arg b "$block" \
+    '[.blocks[] | select(.window_id == $w and .block_id != $b)] | length')
+  [ "$present" = 0 ] || [ "$others" = 0 ] ||
+    die "window $window holds other blocks; close $block alone with: rex block close -s $sid $block"
+  # Unregister first so the observer does not report the close as a worker stop.
+  write_registry "$reg" 'del(.workers[$b])' --arg b "$block"
+  [ "$present" = 0 ] || rex window close -s "$sid" "$window" >/dev/null
+  jq -n --arg w "$worker" --arg win "$window" --arg b "$block" \
+    '{closed: $w, window_id: $win, block_id: $b}'
+}
+
+command -v jq >/dev/null || die "jq is required"
+case ${1:-} in
+  session | launch | consent | bind | status | close) cmd=$1; shift; "cmd_$cmd" "$@" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

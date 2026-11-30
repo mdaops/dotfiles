@@ -10,13 +10,13 @@ Plans repository / integration branch:
 Handoff delivery branch or PR:
 Code repository / branch / PR:
 Publication authority and route:
-Local binding record: local/ (checkout paths, machine/session/workspace/tab/pane IDs)
+Local binding record: local/ (checkout paths, machine/session/window/block IDs, observer registry)
 Coordinator scope and ownership revision:
 Notification authority:
 Handoff path: handoffs/<plan-id>--<assignment-id>.md
 
 ## Read first
-The plan, linked context, repository instructions, working-agreement.md, coordinators/updates.md, coordinators/sync.md and latest assignment handoff. Read the installed herdr skill before runtime control.
+The plan, linked context, repository instructions, working-agreement.md, coordinators/updates.md, coordinators/sync.md and latest assignment handoff. Read the coordinator-start skill's rex.md before runtime control.
 
 ## Outcome and boundaries
 Bounded outcome, scope, dependencies and overlapping work to avoid.

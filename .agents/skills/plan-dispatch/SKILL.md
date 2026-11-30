@@ -48,17 +48,13 @@ handoff delivery branch/PR, code publication permissions, reporting triggers and
 location. Publish reservations through the configured route before cross-checkout dispatch; an
 unsynced claim cannot establish remote ownership.
 
-Use the owning coordinator's named Herdr workspace, creating/reusing it through coordinator-start
-when runtime
-setup is authorized. Verify coordinator and worker membership; by default create a separate labelled
-tab per worker there and launch into its returned root pane, preserving focus (or the returned pane
-when choosing a split). This user-selected topology overrides the generic Herdr sibling-pane
-default; the coordinator may choose a split pane when it judges that layout better suited to the
-work, without additional approval. Record tab as well as pane/agent identities locally. The
-coordinator owns tab cleanup under the lifecycle rules in coordinators/updates.md. Read the herdr
-skill and discover installed syntax. External control requires explicit named-session authorization.
-Verify returned live IDs and launch readiness, and inspect uncertain outcomes before retrying.
-Outside available runtime control prepare the assignment and report it not launched.
+Launch in the owning coordinator's Rex session, created/reused through coordinator-start when
+runtime setup is authorized, with `rex-worker launch` from
+[the Rex runtime](../coordinator-start/rex.md): one window per worker by default, first prompt
+passed at launch, focus preserved. The coordinator owns window cleanup under the lifecycle rules
+in coordinators/updates.md. Controlling another session requires explicit named-session
+authorization. Confirm the worker's status after launch and inspect uncertain outcomes before
+retrying. Outside available runtime control prepare the assignment and report it not launched.
 Use Herdsman reporting only when the local runtime/dependencies are available, the receiving
 binding is verified and its use is authorized. Read the installed herdsman skill or its canonical
 skills/herdsman/SKILL.md in the verified HERDSMAN_DIR checkout; include that location in the
@@ -71,9 +67,9 @@ worker channel setup is not a reason to omit a named return wake to a ready coor
 Herdsman-managed interactive CC workers must launch bidirectionally by default when the runtime
 is available and setup is authorized. Use the documented channel flag with the requested model;
 verify consent/registration and a bounded receiving test before product dispatch. Sender-only is
-an explicit exception, not the default. Assign one ignored runtime-record path for the worker to
-publish its own socket/instance/session association; use the canonical skill's pinned worker route
-for later updates and named wakes for returns. Do not invent a coordinator profile for a worker.
+an explicit exception, not the default. Have the worker bind its own receiver under its worker ID
+with `bind-worker`; use the canonical skill's worker route for later updates and named wakes for
+returns. Do not invent a coordinator profile for a worker.
 For an existing worker, an authorized stop/resume must preserve its exact session ID/cwd/model;
 skill reload cannot add channel startup flags. Consent prompts remain blockers unless the user
 has explicitly delegated this exact local Herdsman development-channel confirmation. Check the
@@ -84,9 +80,8 @@ Follow that
 procedure rather
 than copying it into assignments. A worker saves/publishes its handoff, then sends a named wake at
 every stop: completed, blocked or waiting. Waiting never defers the wake. Runtime state is not
-completion evidence. For a worker in a Herdr pane, start the canonical skill's worker stop observer
-after dispatch when Herdr control is authorized; it wakes the coordinator if the worker stops
-without reporting.
+completion evidence. The coordinator's Rex stop observer wakes it if a registered worker stops
+without reporting; make sure it is running after dispatch.
 Never paste asynchronous updates into human-facing terminal editors.
 Unbound/offline/stale delivery leaves durable work pending for startup/plan-sync recovery.
 For review-ready work, give the owning coordinator the source revision and relevant review

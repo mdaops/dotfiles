@@ -60,7 +60,7 @@ authorizes offline continuation. Reconcile changed handoffs and evidence, record
 reviewed timestamp/revision per assignment in the plan. As the owning coordinator, maintain relevant
 shared context during reconciliation using the context rules in coordinators/updates.md, and publish
 those changes alongside the plan through the configured route. Repeated notifications must not
-repeat dispatch or resolve still-open blockers. Herdr state alone never proves completion. When
+repeat dispatch or resolve still-open blockers. Rex status alone never proves completion. When
 acting as the owning coordinator with runtime control, consider releasing finished worker tabs under
 the cleanup rules in coordinators/updates.md after durable reconciliation and required publication.
 Workers do not close other sessions.

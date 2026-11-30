@@ -2,7 +2,7 @@
 
 Shared plans and agent coordination for mdaops, including work in Oxlev.
 
-This repository holds durable context and progress across related repositories. Herdr remains useful for finding sessions; this repository records what those sessions have established.
+This repository holds durable context and progress across related repositories. Rex sessions are useful for finding live work; this repository records what those sessions have established.
 
 ## Start here
 

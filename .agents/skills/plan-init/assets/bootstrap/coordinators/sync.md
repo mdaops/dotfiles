@@ -1,6 +1,6 @@
 # Synchronization and ownership
 
-Plans, context, assignments, handoffs and decisions must be recoverable from the plans remote. Product branches and PRs live in their code repositories. Pi histories, checkout paths, Herdr IDs and scheduler state are machine-local hints, not durable ownership or completion evidence. Use local/ for these bindings. Never require an old conversation to resume work.
+Plans, context, assignments, handoffs and decisions must be recoverable from the plans remote. Product branches and PRs live in their code repositories. Pi histories, checkout paths, Rex IDs and scheduler state are machine-local hints, not durable ownership or completion evidence. Use local/ for these bindings. Never require an old conversation to resume work.
 
 ## Sync contract
 

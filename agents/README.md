@@ -71,12 +71,12 @@ Claude Code: `/plan-add describe the outcome`.
 Pi: `/skill:plan-add describe the outcome`.
 
 The remaining workflow skills are plan-init, plan-write, plan-dispatch,
-plan-status, plan-sync, plan-retro, and coordinator-start. The herdr skill
-provides runtime control. Reload or restart after installation; Pi supports /reload.
+plan-status, plan-sync, plan-retro, and coordinator-start. Runtime control uses Rex
+through coordinator-start's rex.md. Reload or restart after installation; Pi supports /reload.
 
 Start with /coordinator-start oxlev in Claude Code or /skill:coordinator-start oxlev
-in Pi. Plans and handoffs synchronize through the plans remote. Herdr groups each coordinator and its workers in a named scope workspace.
-See [Herdr setup](herdr.md). No background watcher is installed.
+in Pi. Plans and handoffs synchronize through the plans remote. Rex groups each coordinator and
+its workers in a named session. See [Rex setup](rex.md). The only background process is the coordinator's Rex stop observer.
 
 Pi on Windows was trialled for dispatch, handoff, idle wakeup, duplicate handling and fresh-session recovery. Claude Code runtime behaviour has not been trialled here. Skills are checked with the skill validator.
 

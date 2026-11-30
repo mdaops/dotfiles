@@ -9,4 +9,4 @@ Locate the plans checkout from an explicit task path or the PLANS_DIR environmen
 
 Read relevant done and discarded plans, handoffs, and user-provided corrections. Use accessible transcripts only when relevant; do not assume access. Identify recurring friction, missing context, inaccurate completion claims, or unnecessary process. Propose small edits to shared rules, context, or skills with evidence and expected benefit. Keep preferences tentative when evidence is weak. Apply changes only when the user has authorized improvement edits; otherwise present the proposed changes. Do not create universal restrictions from isolated incidents.
 
-Review whether assignment context, handoffs, and Herdr notifications let a fresh coordinator reconstruct progress. Propose changes based on observed failures, not hypothetical ceremony.
+Review whether assignment context, handoffs, and stop-observer wakes let a fresh coordinator reconstruct progress. Propose changes based on observed failures, not hypothetical ceremony.

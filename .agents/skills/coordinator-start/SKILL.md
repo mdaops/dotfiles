@@ -1,7 +1,7 @@
 ---
 name: coordinator-start
 description: Start or resume a coordinator from synced plans and handoffs, and group its workers in
-  a Herdr workspace.
+  a Rex session.
 ---
 
 # Coordinator startup
@@ -14,7 +14,7 @@ startup or status pass does not trigger a repository-wide formatting audit.
 Locate PLANS_DIR or the explicit plans checkout and determine the durable coordinator ID/remit.
 Read coordinators/runtime.md when available. The coordinator is not an initiative or product
 repository: several IDs may share context and one ID may span initiatives. Discover its profile
-by ID; do not infer ownership from the currently focused Herdr space. Startup is a compact
+by ID; do not infer ownership from the currently focused Rex session. Startup is a compact
 status/recovery pass, not permission to research or implement every draft. Read the scope profile
 first and honor repository instructions already loaded; do not reread them. Inspect Git status and
 fetch the configured plans remote without modifying local work. Report unavailable remotes as stale;
@@ -33,14 +33,10 @@ every boot. Before changing plans read working-agreement.md and plan-spec.md. Ab
 machine does not prove another machine's coordinator stopped; record authorized ownership changes
 before dispatch.
 
-When runtime setup is authorized and needed, read the herdr skill and the relevant workspace section
-of coordinators/updates.md: inspect/reuse or create one named workspace, keep a dedicated
-coordinator tab and by default, a separate labelled tab per worker in that workspace. This
-user-selected topology overrides the generic Herdr sibling-pane default; the coordinator may choose
-a split pane when it judges that layout better suited to the work, without additional approval. Use
-targeted command help, not every command group. Record returned identities locally and preserve user
-focus. External control requires explicit named-session authorization; do not fake HERDR_ENV.
-Otherwise report runtime setup pending.
+When runtime setup is authorized and needed, read [the Rex runtime](rex.md) and run
+`rex-worker session` to reuse or create the coordinator's named session and its stop observer.
+Preserve user focus. Controlling another session
+requires explicit named-session authorization. Otherwise report runtime setup pending.
 
 Herdsman is optional. Use it only when a verified local checkout, dependencies and supported
 adapter are available and runtime setup is authorized. A skill file alone is not availability.
@@ -49,8 +45,8 @@ checkout.
 If software is unavailable, continue durable startup/reconciliation without it.
 Installed but unbound is different: within authorized runtime setup, the coordinator must use its
 current receiver context to verify/bind its assigned identity before dispatch. Normal Pi package
-installation supplies a fresh endpoint per session; CC supplies it through its channel server.
-Do not require a per-session loader or make the human choose socket paths.
+installation connects each session to Rex as a receiver; CC does so through its channel server.
+Do not require a per-session loader or make the human choose a receiver.
 Coordinator receiver readiness covers only inbound reporting. For managed interactive workers,
 follow the herdsman skill's bidirectional launch/readiness procedure before product dispatch;
 verify their receiving endpoints too, without changing their role into a durable coordinator.
@@ -62,13 +58,13 @@ Verify the machine/install-specific grant; do not infer it from tool availabilit
 consent prompts remain human decisions. Report a specifically requested
 runtime action as unavailable; do not silently install, bind or substitute terminal
 notifications. Follow its binding/review procedure
-rather than duplicating it here. Use the adapter and named CLI to bind this exact session/instance
-to its plans-repository ID and coordinator ID. Keep local
+rather than duplicating it here. Use the named CLI to bind this session's own Rex client to its
+plans-repository ID and coordinator ID. Keep local
 paths and live review links out of durable profiles. A required reload/consent or unavailable
-adapter is a reported setup step, never a reason to inject terminal input. Discover and reuse
-verified local bindings; do not overwrite stale registrations without explicit expected-instance
-removal. Group only this coordinator and its assigned workers in its own space, leaving unrelated
-occupants of a shared space intact. After moves rediscover live IDs and refresh bindings.
+adapter is a reported setup step, never a reason to inject terminal input. Never take a name
+another receiver holds; a binding from an ended session is already gone. Group only this
+coordinator and its assigned workers in its own session, leaving unrelated occupants of a shared
+session intact. Moved windows keep their block IDs.
 
 During ongoing coordination, after material worker returns and before reporting review-ready work,
 apply the [review checkpoint](review-checkpoint.md). Open the appropriate plan/code surface or

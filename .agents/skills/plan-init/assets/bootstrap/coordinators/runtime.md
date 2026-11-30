@@ -46,9 +46,9 @@ Within authorized setup, the coordinator verifies/binds its own assigned role be
 No hand-written session loader is needed. Report reload/permission blockers explicitly.
 A worker sending updates needs only the CLI and coordinator binding, not its own receiver.
 
-Herdsman stores local routing hints, not durable ownership. Each receiver lifetime has a fresh
-instance ID. A binding maps plans-repository ID plus coordinator ID to that instance, a local
-socket, the local plans checkout/profile, and an optional verified Herdr pane.
+Herdsman routes through Rex and stores nothing durable. Each agent session's receiver is its own
+Rex client. A binding names that client by plans-repository ID plus coordinator ID, with the
+local plans checkout/profile, and ends when the session ends. It is not durable ownership.
 
 The coordinator-start skill activates the installed harness adapter, verifies its readiness and
 registers the binding only within existing ownership/runtime authority. It must report a missing
@@ -58,22 +58,22 @@ authorize dispatch or install a scheduler.
 Use the Herdsman named-coordinator CLI from its verified local checkout:
 
 ```sh
-npm --prefix "$HERDSMAN_DIR" run coordinator -- bind   mdaops/plans herdsman "$PLANS_DIR" /absolute/private/receiver.sock <live-pane>
+npm --prefix "$HERDSMAN_DIR" run coordinator -- bind   <rex-client> mdaops/plans herdsman "$PLANS_DIR"
 npm --prefix "$HERDSMAN_DIR" run coordinator -- list mdaops/plans
 npm --prefix "$HERDSMAN_DIR" run coordinator -- show mdaops/plans herdsman
 npm --prefix "$HERDSMAN_DIR" run coordinator -- wake   mdaops/plans herdsman worker-id handoffs/<plan>--<assignment>.md <revision>
-npm --prefix "$HERDSMAN_DIR" run coordinator -- unbind   mdaops/plans herdsman <expected-instance>
+npm --prefix "$HERDSMAN_DIR" run coordinator -- unbind   mdaops/plans herdsman <expected-rex-client>
 ```
 
-The local directory is `HERDSMAN_STATE_DIR`, defaulting to `~/.local/state/herdsman`.
-Do not sync it. Registration refuses an existing binding; unbind requires the expected instance.
+`<rex-client>` comes from this session's receiver context. Binding refuses a name another
+receiver holds; unbind requires the expected client.
 Unbind does not stop the receiver or transfer ownership. List shows registered runtime status;
 discover durable, unbound coordinators from their profiles, not this runtime list alone.
 
 Workers save the handoff and wake at every stop, including blocked or waiting; across checkouts
-publish first. Optional Herdr observers wake the coordinator when a worker stops without reporting.
+publish first. The coordinator's Rex stop observer wakes it when a worker stops without reporting.
 Named wakes use repository-relative source references resolved inside the receiver's plans checkout.
-Pin the receiver instance so an old binding cannot silently deliver to a replacement session.
+A replacement session is unbound until it binds, so an old name never delivers to it.
 Offline, unbound, stale and uncertain-delivery outcomes remain distinct. Do not retry uncertain
 sends.
 
@@ -83,27 +83,27 @@ On notification, reconcile through plan-sync and record the reviewed source revi
 must not repeat dispatch, publication or decisions. Pi queues a follow-up; CC may receive the
 event between tool steps within its current turn.
 
-Never use Herdr agent prompt, send-text, send-keys or equivalent terminal input to deliver
+Never use rex send, send-key or equivalent terminal input to deliver
 asynchronous updates into a human-facing agent. Initial setup of a dedicated worker is separate
 from notification: inspect its editor and do not submit a user's unfinished draft.
 
-## One Herdr space per coordinator
+## One Rex session per coordinator
 
-Default to a workspace named for the coordinator ID, with a coordinator tab and labelled worker
-tabs. Prefix with a short plans-repository label when IDs collide across repositories. Preserve
-focus for background setup. A space name is navigation, not ownership proof.
+Default to a Rex session labelled with the coordinator ID, with a Coordinator window and a window
+per worker named for its ID. Prefix with a short plans-repository label when IDs collide across
+repositories. Preserve focus for background setup. A label is navigation, not ownership proof.
 
-Do not rename or claim a shared existing space just because the current session is inside it.
-When authorized, move only this coordinator and its assigned workers to their own space. Keep
-their sessions/history; use returned pane IDs after moves and refresh local bindings. Other
-coordinators and workers remain untouched. Use discovered live agent names/pane IDs to focus
-a coordinator; focusing is a user-navigation action, not a wake.
+Do not rename or claim a shared existing session just because the current agent is inside it.
+When authorized, move only this coordinator and its assigned workers into their own session.
+Moved windows keep their programs, history and block IDs. Other coordinators and workers remain
+untouched. Focusing a window is a user-navigation action, not a wake. The coordinator-start
+skill's rex.md has the commands.
 
 ## Moving machines
 
-Arch Linux, macOS and Windows via WSL use the Unix-socket transport. Verify tools and adapter
-support on each installation; Linux tests do not prove macOS/WSL behavior. Keep executable paths,
-Herdr IDs, sockets, sessions and live review URLs local.
+Wakes need Rex running on the machine. Verify tools and adapter support on each installation;
+tests on one OS do not prove another. Keep executable paths,
+Rex IDs, sessions and live review URLs local.
 
 The coordinator owns sync. Before leaving a machine, publish checkpoints, handoffs, decisions
 and reviewed revisions, then stop/release the old runtime as applicable. On another machine,
@@ -148,7 +148,7 @@ relevant surface, associates it with its ID and task, and tells the user where t
 
 Record the live URL, local process/session and owning coordinator in ignored local/ state.
 Notify the user with the coordinator ID, task, what feedback is needed, and the working link,
-using a Herdr notification when available. Do not inject a review request into their editor.
+in the conversation. Do not inject a review request into their editor.
 Plan discussion may continue in the annotated document; apply returned feedback to the durable
 plan, preserving unresolved choices, and reopen/refresh the relevant review when needed.
 
