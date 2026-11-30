@@ -21,7 +21,7 @@ JSON. Run it from the plans checkout, or set `PLANS_DIR`; it finds Herdsman thro
 | Step | Command |
 | --- | --- |
 | Start or resume | `rex-worker session <repository-id> <coord-id> [session-label]` |
-| Launch a worker | `rex-worker launch <coord> <worker> <checkout> <source> --model <id> --handoff <path>` |
+| Launch a worker | `rex-worker launch <coord-id> <worker-id> <checkout> <source> --model <id>` |
 | Confirm its channel | `rex-worker consent <coord-id> <worker-id>` |
 | Bind a worker | `rex-worker bind <coord-id> <worker-id>` |
 | Worker states | `rex-worker status <coord-id>` |
@@ -32,8 +32,7 @@ JSON. Run it from the plans checkout, or set `PLANS_DIR`; it finds Herdsman thro
   registered workers whose blocks are gone. Run it at every startup or resume.
 - `launch` opens a window named for the worker, without focus, registers it with the
   observer and starts Claude Code with `Read <plans>/<source> and follow it.` as its first
-  prompt, so nothing is typed into the terminal. `<source>` is the plan naming the handoff;
-  pass that handoff as `--handoff` so the observer knows when the worker has reported.
+  prompt, so nothing is typed into the terminal. `<source>` is the plan naming the handoff.
   Workers receive by default: launch adds the Herdsman channel flag, which shows a startup
   warning. The result's `consent` is `pending` for that warning, `trust-pending` for folder
   trust (always the user's), or `not-needed`. `--sender-only` skips the channel.
@@ -82,10 +81,11 @@ trust, login, tool or MCP prompts. The one exception is the development-channel 
 Herdsman's `rex/observer.lua` runs in the session's `observer` window. It sends one wake per
 worker stop through Rex: newly `blocked`, `working` to `idle`/`done` without a new handoff,
 `error`, or exit, with
-sender `rex-observer:<worker-id>`. A worker whose `--handoff` was written during that stretch of
-work has reported itself, so its idle/done stop is only logged ("reported itself, no wake"): expect
-one wake per report. Wakes are logged there and not retried. It stops with the
-session or a Rex restart; `rex-worker session` restarts it.
+sender `rex-observer:<worker-id>`. When the coordinator already received a wake sent as
+`<worker-id>` during that stretch of work, the idle/done stop is only logged ("reported itself, no
+wake"): expect one wake per report. A worker that updates its handoff without a wake still gets
+one. Wakes are logged there and not retried. It stops with the session or a Rex restart;
+`rex-worker session` restarts it.
 
 ## Reading and messaging workers
 
