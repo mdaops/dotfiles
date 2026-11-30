@@ -46,7 +46,8 @@ JSON. Run it from the plans checkout, or set `PLANS_DIR`; it finds Herdsman thro
   `rex-worker consent`; that rule is their standing decision. Call it from the plans checkout
   as `~/.claude/skills/coordinator-start/rex-worker consent <coord> <worker>`, with nothing in
   front, so the rule matches. Otherwise ask the user to confirm in the worker's tab, then
-  run `bind`.
+  run `bind`. `consent <coord-id> --coordinator` does the same for the coordinator's own
+  `Coordinator` tab, for whoever starts it; the coordinator then binds itself.
 - `close` refuses a window that holds anyone else's block. Follow the lifecycle rules in
   coordinators/updates.md before closing.
 

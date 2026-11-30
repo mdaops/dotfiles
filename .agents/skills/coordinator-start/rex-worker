@@ -4,7 +4,7 @@
 #   rex-worker session <repository-id> <coord-id> [session-label]
 #   rex-worker launch  <coord-id> <worker-id> <checkout> <source> [--model M] [--handoff H]
 #                      [--resume CONVERSATION] [--sender-only] [-- <agent argv...>]
-#   rex-worker consent <coord-id> <worker-id>
+#   rex-worker consent <coord-id> <worker-id | --coordinator>
 #   rex-worker bind    <coord-id> <worker-id>
 #   rex-worker status  <coord-id>
 #   rex-worker close   <coord-id> <worker-id>
@@ -128,16 +128,25 @@ consent() {
 }
 
 cmd_consent() {
-  [ $# -eq 2 ] || die "usage: consent <coord-id> <worker-id>"
+  [ $# -eq 2 ] || die "usage: consent <coord-id> <worker-id | --coordinator>"
   : "${HERDSMAN_DIR:?set HERDSMAN_DIR to the verified Herdsman checkout}"
   local coord=$1 worker=$2 reg sid block state bound=false i
   reg=$(registry_of "$coord")
   sid=$(registered_session "$coord")
-  block=$(jq -r --arg w "$worker" '.workers | to_entries[] | select(.value.id == $w) | .key' "$reg")
-  [ -n "$block" ] || die "worker $worker is not registered"
-  grep -qF "$CHANNEL_WARNING" <<<"$(screen_of "$sid" "$block")" || die "worker $worker is not at the channel warning"
+  if [ "$worker" = --coordinator ]; then
+    # The coordinator's own tab: the window labelled Coordinator in its session.
+    block=$(blocks "$sid" | jq -r --arg w "$(windows "$sid" |
+      jq -r '[.windows[] | select(.label == "Coordinator")][0].window_id // empty')" \
+      '[.blocks[] | select(.window_id == $w)][0].block_id // empty')
+    [ -n "$block" ] || die "no Coordinator window in session $coord"
+  else
+    block=$(jq -r --arg w "$worker" '.workers | to_entries[] | select(.value.id == $w) | .key' "$reg")
+    [ -n "$block" ] || die "worker $worker is not registered"
+  fi
+  grep -qF "$CHANNEL_WARNING" <<<"$(screen_of "$sid" "$block")" || die "$worker is not at the channel warning"
   state=$(consent "$worker" "$sid" "$block")
-  if [ "$state" = confirmed ]; then
+  # A coordinator binds itself, from its own session context.
+  if [ "$state" = confirmed ] && [ "$worker" != --coordinator ]; then
     for i in $(seq 1 20); do
       if (cmd_bind "$coord" "$worker") >/dev/null 2>&1; then bound=true; break; fi
       rex wait -s "$sid" "$block" --for 1s >/dev/null 2>&1 || true
