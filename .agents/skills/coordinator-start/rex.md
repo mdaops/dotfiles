@@ -14,7 +14,8 @@ files and report runtime pending.
 ## Commands
 
 [rex-worker](rex-worker), beside this page, does each runtime step in one command and prints
-JSON. It needs `PLANS_DIR` and `HERDSMAN_DIR`. Its registry,
+JSON. Run it from the plans checkout, or set `PLANS_DIR`; it finds Herdsman through the configured
+`herdsman` MCP server unless `HERDSMAN_DIR` is set. Its registry,
 `$PLANS_DIR/local/rex/<coord-id>.json`, is ignored local state.
 
 | Step | Command |
@@ -36,12 +37,16 @@ JSON. It needs `PLANS_DIR` and `HERDSMAN_DIR`. Its registry,
   Workers receive by default: launch adds the Herdsman channel flag, which shows a startup
   warning. The result's `consent` is `pending` for that warning, `trust-pending` for folder
   trust (always the user's), or `not-needed`. `--sender-only` skips the channel.
-  `-- <argv>` runs another program instead, sender-only.
+  `--resume <conversation>` resumes an existing Claude Code conversation (one carried over from
+  another terminal, say) instead of sending a first prompt. `-- <argv>` runs another program
+  instead, sender-only.
 - `consent` confirms the channel warning once, after checking the worker's command, the
   Herdsman MCP server and the exact screen, records evidence under `local/herdsman/`, then
   binds the worker. Run it only when the user's Claude Code permissions allow
-  `rex-worker consent`; that rule is their standing decision. Otherwise ask them to confirm
-  in the worker's tab, then run `bind`.
+  `rex-worker consent`; that rule is their standing decision. Call it from the plans checkout
+  as `~/.claude/skills/coordinator-start/rex-worker consent <coord> <worker>`, with nothing in
+  front, so the rule matches. Otherwise ask the user to confirm in the worker's tab, then
+  run `bind`.
 - `close` refuses a window that holds anyone else's block. Follow the lifecycle rules in
   coordinators/updates.md before closing.
 

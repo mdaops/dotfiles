@@ -3,18 +3,30 @@
 #
 #   rex-worker session <repository-id> <coord-id> [session-label]
 #   rex-worker launch  <coord-id> <worker-id> <checkout> <source> [--model M] [--handoff H]
-#                      [--sender-only] [-- <agent argv...>]
+#                      [--resume CONVERSATION] [--sender-only] [-- <agent argv...>]
 #   rex-worker consent <coord-id> <worker-id>
 #   rex-worker bind    <coord-id> <worker-id>
 #   rex-worker status  <coord-id>
 #   rex-worker close   <coord-id> <worker-id>
 #
-# Needs PLANS_DIR. `session` and `bind` also need HERDSMAN_DIR. Each command prints one JSON object.
+# PLANS_DIR defaults to the current directory when it is a plans checkout; HERDSMAN_DIR to the
+# configured herdsman MCP server's checkout. Each command prints one JSON object.
 # The registry lives at $PLANS_DIR/local/rex/<coord-id>.json and feeds Herdsman's Rex observer.
 set -euo pipefail
 
 die() { printf 'rex-worker: %s\n' "$*" >&2; exit 1; }
-: "${PLANS_DIR:?set PLANS_DIR to the plans checkout}"
+# Defaults, so a bare `rex-worker <command>` run from a plans checkout matches a permission rule:
+# the plans checkout is the current directory; Herdsman is the configured herdsman MCP server's.
+if [ -z "${PLANS_DIR:-}" ] && [ -d coordinators ]; then PLANS_DIR=$PWD; fi
+if [ -z "${HERDSMAN_DIR:-}" ]; then
+  HERDSMAN_DIR=$(claude mcp get herdsman 2>/dev/null | sed -n 's|^ *Args: .* \(/[^ ]*\)/src/cc\.ts.*|\1|p')
+  [ -n "$HERDSMAN_DIR" ] || unset HERDSMAN_DIR
+fi
+: "${PLANS_DIR:?run from the plans checkout or set PLANS_DIR}"
+if [ -n "${HERDSMAN_DIR:-}" ]; then
+  grep -q '"name": *"herdsman"' "$HERDSMAN_DIR/package.json" 2>/dev/null ||
+    die "HERDSMAN_DIR $HERDSMAN_DIR is not a Herdsman checkout"
+fi
 
 registry_of() { printf '%s/local/rex/%s.json' "$PLANS_DIR" "$1"; }
 
@@ -151,13 +163,15 @@ wait_screen() {
 
 cmd_launch() {
   [ $# -ge 4 ] || die "usage: launch <coord-id> <worker-id> <checkout> <source> [--model M] [--sender-only] [-- argv...]"
-  local coord=$1 worker=$2 checkout=$3 source=$4 model="" handoff="" receive=true reg sid out block window
+  local coord=$1 worker=$2 checkout=$3 source=$4 model="" handoff="" resume="" receive=true
+  local reg sid out block window
   shift 4
   local argv=()
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model=$2; shift 2 ;;
       --handoff) handoff=$2; shift 2 ;;
+      --resume) resume=$2; shift 2 ;;
       --sender-only) receive=false; shift ;;
       --) shift; argv=("$@"); break ;;
       *) die "unknown launch option $1" ;;
@@ -176,7 +190,8 @@ cmd_launch() {
     argv=(claude)
     $receive && argv+=(--dangerously-load-development-channels server:herdsman)
     [ -n "$model" ] && argv+=(--model "$model")
-    argv+=("Read $PLANS_DIR/$source and follow it.")
+    # A resumed conversation already holds its assignment; it gets no new first prompt.
+    if [ -n "$resume" ]; then argv+=(--resume "$resume"); else argv+=("Read $PLANS_DIR/$source and follow it."); fi
   else
     receive=false
   fi
