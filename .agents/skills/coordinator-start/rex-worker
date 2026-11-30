@@ -9,7 +9,7 @@
 #   rex-worker status  <coord-id>
 #   rex-worker close   <coord-id> <worker-id>
 #
-# PLANS_DIR defaults to the current directory when it is a plans checkout; HERDSMAN_DIR to the
+# PLANS_DIR is the current directory when it is a plans checkout, else $PLANS_DIR; HERDSMAN_DIR the
 # configured herdsman MCP server's checkout. Each command prints one JSON object.
 # The registry lives at $PLANS_DIR/local/rex/<coord-id>.json and feeds Herdsman's Rex observer.
 set -euo pipefail
@@ -17,7 +17,9 @@ set -euo pipefail
 die() { printf 'rex-worker: %s\n' "$*" >&2; exit 1; }
 # Defaults, so a bare `rex-worker <command>` run from a plans checkout matches a permission rule:
 # the plans checkout is the current directory; Herdsman is the configured herdsman MCP server's.
-if [ -z "${PLANS_DIR:-}" ] && [ -d coordinators ]; then PLANS_DIR=$PWD; fi
+# The current directory wins when it is a plans checkout, so an exported PLANS_DIR for another
+# checkout cannot redirect a command run from this one.
+if [ -d coordinators ]; then PLANS_DIR=$PWD; fi
 if [ -z "${HERDSMAN_DIR:-}" ]; then
   HERDSMAN_DIR=$(claude mcp get herdsman 2>/dev/null | sed -n 's|^ *Args: .* \(/[^ ]*\)/src/cc\.ts.*|\1|p')
   [ -n "$HERDSMAN_DIR" ] || unset HERDSMAN_DIR
@@ -57,7 +59,7 @@ blocks() { rex block ls -s "$1" --json; }
 cmd_session() {
   [ $# -ge 2 ] || die "usage: session <repository-id> <coord-id> [session-label]"
   : "${HERDSMAN_DIR:?set HERDSMAN_DIR to the verified Herdsman checkout}"
-  local repo=$1 coord=$2 label=${3:-$2} reg sid created=false observer=running pruned='[]'
+  local repo=$1 coord=$2 label=${3:-$2} reg sid created=false observer pruned='[]'
   reg=$(registry_of "$coord")
   mkdir -p "$(dirname "$reg")"
 
@@ -82,24 +84,19 @@ cmd_session() {
   write_registry "$reg" '.workers |= with_entries(select(.key as $b | $live | index($b)))' \
     --argjson live "$live"
 
-  # Keep exactly one live observer; a kept-open window whose program ended is replaced.
-  local obs_window obs_block
-  obs_window=$(windows "$sid" | jq -r '[.windows[] | select(.label == "observer")][0].window_id // empty')
-  if [ -n "$obs_window" ]; then
-    obs_block=$(blocks "$sid" | jq -r --arg w "$obs_window" '[.blocks[] | select(.window_id == $w)][0].block_id')
-    if ! rex block call -s "$sid" -b "$obs_block" process | jq -e '.child != null' >/dev/null; then
-      rex window close -s "$sid" "$obs_window" >/dev/null
-      obs_window=
-    fi
-  fi
-  if [ -z "$obs_window" ]; then
-    rex window new observer -s "$sid" -c "$PLANS_DIR" --focus=false --keep-open --json \
-      -- env REX_WORKERS="$reg" rex do -s "$sid" "$HERDSMAN_DIR/rex/observer.lua" >/dev/null
-    observer=started
-  fi
+  # Restart the observer every time, so it runs the current script with the current registry.
+  # It keeps no state worth losing: it reads each worker's status again when it starts.
+  local obs_window
+  for obs_window in $(windows "$sid" | jq -r '.windows[] | select(.label == "observer") | .window_id'); do
+    rex window close -s "$sid" "$obs_window" >/dev/null
+  done
+  rex window new observer -s "$sid" -c "$PLANS_DIR" --focus=false --keep-open --json \
+    -- env REX_WORKERS="$reg" rex do -s "$sid" "$HERDSMAN_DIR/rex/observer.lua" >/dev/null
+  observer=started
 
   jq -n --arg s "$sid" --arg r "$reg" --arg o "$observer" --argjson c "$created" \
-    --argjson p "$pruned" '{session_id: $s, created: $c, registry: $r, observer: $o, pruned: $p}'
+    --argjson p "$pruned" --arg d "$PLANS_DIR" \
+    '{plans_dir: $d, session_id: $s, created: $c, registry: $r, observer: $o, pruned: $p}'
 }
 
 screen_of() { rex capture -s "$1" -b "$2" --trim 2>/dev/null || true; }
@@ -190,8 +187,11 @@ cmd_launch() {
     argv=(claude)
     $receive && argv+=(--dangerously-load-development-channels server:herdsman)
     [ -n "$model" ] && argv+=(--model "$model")
+    # Workers write handoffs to the plans checkout even when they work in another repository.
+    [ "$(cd "$checkout" && pwd -P)" != "$(cd "$PLANS_DIR" && pwd -P)" ] && argv+=(--add-dir "$PLANS_DIR")
     # A resumed conversation already holds its assignment; it gets no new first prompt.
-    if [ -n "$resume" ]; then argv+=(--resume "$resume"); else argv+=("Read $PLANS_DIR/$source and follow it."); fi
+    # `--` ends options, so list options such as --add-dir cannot swallow the prompt.
+    if [ -n "$resume" ]; then argv+=(--resume "$resume"); else argv+=(-- "Read $PLANS_DIR/$source and follow it."); fi
   else
     receive=false
   fi
@@ -220,8 +220,9 @@ cmd_launch() {
     fi
   fi
   jq -n --arg s "$sid" --arg w "$window" --arg b "$block" --arg c "$consent_state" \
-    --argjson r "$receive" --argjson bd "$bound" \
-    '{session_id: $s, window_id: $w, block_id: $b, receives: $r, consent: $c, bound: $bd}'
+    --argjson r "$receive" --argjson bd "$bound" --arg d "$PLANS_DIR" \
+    '{plans_dir: $d, session_id: $s, window_id: $w, block_id: $b, receives: $r, consent: $c,
+      bound: $bd}'
 }
 
 # Binds the Herdsman receiver running inside a worker's tab under the worker's name, so the

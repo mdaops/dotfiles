@@ -81,7 +81,9 @@ trust, login, tool or MCP prompts. The one exception is the development-channel 
 Herdsman's `rex/observer.lua` runs in the session's `observer` window. It sends one wake per
 worker stop through Rex: newly `blocked`, `working` to `idle`/`done` without a new handoff,
 `error`, or exit, with
-sender `rex-observer:<worker-id>`. Wakes are logged there and not retried. It stops with the
+sender `rex-observer:<worker-id>`. A worker whose `--handoff` was written during that stretch of
+work has reported itself, so its idle/done stop is only logged ("reported itself, no wake"): expect
+one wake per report. Wakes are logged there and not retried. It stops with the
 session or a Rex restart; `rex-worker session` restarts it.
 
 ## Reading and messaging workers
