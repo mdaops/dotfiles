@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Link these dotfiles into $HOME for this platform. Safe to re-run.
+#
+#   scripts/install       link everything (dry run first with -n)
+#   scripts/install -n    show what stow would do, change nothing
+#
+# Needs GNU stow. App state (gcloud, gh, herdr, ...) is never linked: it lives
+# in ~/.config as real directories, and .gitignore keeps it out of the repo.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DRY=()
+[[ "${1:-}" == "-n" ]] && DRY=(-n)
+
+case "$(uname -s)" in
+  Darwin) platform=macos; skip=(hypr nushell) ;;
+  Linux)  platform=linux; skip=(sketchybar aerospace) ;;
+  *) echo "install: unsupported platform $(uname -s)" >&2; exit 1 ;;
+esac
+
+ignores=()
+for dir in "${skip[@]}"; do ignores+=(--ignore="\.config/$dir"); done
+
+command -v stow >/dev/null || { echo "install: GNU stow is required" >&2; exit 1; }
+stow ${DRY[@]+"${DRY[@]}"} --verbose=1 --dir="$ROOT" --target="$HOME" --restow "${ignores[@]}" .
+
+[[ ${#DRY[@]} -gt 0 ]] && exit 0
+
+# Ghostty: per-platform settings, included from the shared config.
+ln -sfn "platform/$platform.conf" "$ROOT/.config/ghostty/platform.conf"
+
+# Codex reads themes from ~/.codex/themes.
+if [[ -d "$HOME/.codex" ]]; then
+  mkdir -p "$HOME/.codex/themes"
+  ln -sfn "$ROOT/.config/codex/themes/current.tmTheme" "$HOME/.codex/themes/current.tmTheme"
+fi
+
+# Sketchybar's CPU helper is built locally rather than committed.
+if [[ $platform == macos && -f "$ROOT/.config/sketchybar/helper/makefile" ]]; then
+  make -s -C "$ROOT/.config/sketchybar/helper"
+fi
+
+"$ROOT/scripts/theme"
+echo "install: linked for $platform"

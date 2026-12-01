@@ -1,7 +1,25 @@
-./lazygit/state.yml
-./.config/gh/*
-./.config/configstore/*
-./.config/argocd/
-./.config/gcloud/
+# This repository is public. App state, caches and credentials stay in
+# ~/.config as real directories, never in here.
+.config/gh/
+.config/gcloud/
+.config/beacon/
+.config/herdr/
+.config/opencode/
+.config/packer/
+.config/configstore/
+.config/argocd/
+.config/raycast/
+.config/AWSVPNClient/
+
+# Fetched or machine-local
 .config/tmux/plugins/
 .config/nushell/history.txt
+.config/ghostty/platform.conf
+lazygit/state.yml
+
+# Noise
+.nvimlog
+core
+core.*
+.DS_Store
+.config/sketchybar/helper/helper

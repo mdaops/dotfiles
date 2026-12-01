@@ -1,0 +1,24 @@
+# Ayu Dark (palette from Shatur/neovim-ayu).
+name = "Ayu Dark"
+appearance = "dark"
+
+[colors]
+background   = "#0b0e14"
+foreground   = "#bfbdb6"
+cursor       = "#e6b450"
+cursor_text  = "#0b0e14"
+selection_bg = "#1b3a5b"
+selection_fg = "#bfbdb6"
+
+[ui]
+surface    = "#0f131a"
+border     = "#304357"
+muted      = "#636a72"
+accent     = "#e6b450"
+accent_alt = "#ff8f40"
+error      = "#f26d78"
+ok         = "#aad94c"
+
+[ansi]
+normal = ["#0b0e14", "#f07178", "#aad94c", "#e6b450", "#39bae6", "#d2a6ff", "#95e6cb", "#bfbdb6"]
+bright = ["#565b66", "#d95757", "#aad94c", "#e6b450", "#39bae6", "#d2a6ff", "#95e6cb", "#ffffff"]

@@ -1,0 +1,19 @@
+# Files in the repo that stow must not link into $HOME.
+# Platform-only folders are skipped by scripts/install.
+
+\.git
+\.gitignore
+\.gitmodules
+\.DS_Store
+.+~
+
+^/README.*
+^/LICENSE.*
+^/themes
+^/scripts
+^/wallpapers
+^/agents
+# Agent skills are linked one by one; see agents/README.md.
+^/\.agents
+# Codex reads ~/.codex, so scripts/install links its theme file directly.
+^/\.config/codex

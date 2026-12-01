@@ -1,0 +1,25 @@
+# Cathode Amber: Rex.app's dark theme (themes.json, id "cathode-amber").
+name = "Cathode Amber"
+appearance = "dark"
+
+[colors]
+background   = "#140f08"
+foreground   = "#f0c88a"
+cursor       = "#ffb642"
+cursor_text  = "#140f08"
+selection_bg = "#4a3212"
+selection_fg = "#ffe8c2"
+
+# Roles shared by bars, borders, prompts and the editor.
+[ui]
+surface    = "#241a0e" # raised panels, inactive tabs
+border     = "#4a3212" # pane and window borders
+muted      = "#7a6238" # separators, comments
+accent     = "#ffb642" # focus, active items
+accent_alt = "#f2925f" # activity, second accent
+error      = "#e8763f"
+ok         = "#b8a83f"
+
+[ansi]
+normal = ["#241a0e", "#e8763f", "#b8a83f", "#ffb642", "#c98d4f", "#cf8a62", "#d4a852", "#cfa972"]
+bright = ["#7a6238", "#f2925f", "#d0c05e", "#ffcc70", "#dca86e", "#e2a67f", "#e7c077", "#ffe8c2"]

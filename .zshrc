@@ -8,6 +8,12 @@ export PATH="/usr/local/bin:$PATH"
 export PATH="$HOME/.local/bin:$HOME/.nix-profile/bin:$HOME/.pulumi/bin:$HOME/.wash/bin:$PATH"
 [ -r "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
 
+# Homebrew's rustup is keg-only on macOS; expose its toolchain proxies.
+for _rustup in /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
+  [[ -d "$_rustup" ]] && export PATH="$_rustup:$PATH" && break
+done
+unset _rustup
+
 ZSH_THEME=""
 
 # Nix-provided completions must be on fpath before compinit runs.
@@ -123,3 +129,11 @@ fi
 if [[ -r "$HOME/.nix-profile/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
   source "$HOME/.nix-profile/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
+
+if command -v kubectl >/dev/null 2>&1; then
+  source <(kubectl completion zsh)
+fi
+
+# Machine-specific settings and secrets (PLANS_DIR, work credentials, extra
+# completions). Not tracked: this repository is public.
+[[ -r "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

@@ -1,5 +1,56 @@
 # Dotfiles
 
+One repository for macOS (AeroSpace, sketchybar) and Linux (Hyprland), with
+shared Ghostty, tmux, Neovim, zsh and Codex settings.
+
+## Install
+
+Needs GNU stow (`brew install stow` or `pacman -S stow`). From the repository root:
+
+```sh
+scripts/install -n   # dry run: show what would be linked
+scripts/install      # link for this platform, then render the theme
+```
+
+The script links everything except the other platform's folders (macOS skips
+`hypr` and `nushell`; Linux skips `sketchybar` and `aerospace`). It also points
+Ghostty at `platform/macos.conf` or `platform/linux.conf`, links the Codex theme
+into `~/.codex/themes`, and builds sketchybar's CPU helper.
+
+App state never lives here. gcloud, gh, herdr, beacon and similar folders stay
+in `~/.config` as real directories, and `.gitignore` blocks them. The repository
+is public: put machine-specific settings and credentials in `~/.zshrc.local`,
+which `.zshrc` sources last and git never sees.
+
+## Theme
+
+Every app reads colours from one palette. Palettes live in `themes/*.toml`; the
+current one is Cathode Amber, which matches Rex's dark theme.
+
+```sh
+scripts/theme --list                 # available palettes; * marks the current one
+scripts/theme cathode-amber --reload # switch, then reload tmux, sketchybar, Hyprland
+```
+
+`scripts/theme` writes these files, which are committed so a fresh checkout works
+without running it. Edit the TOML, never the generated files.
+
+| App | Generated file | Used by |
+|---|---|---|
+| Ghostty | `.config/ghostty/themes/current` | `theme = current` |
+| tmux | `.config/tmux/theme.conf` | `source-file` in `tmux.conf` |
+| sketchybar | `.config/sketchybar/theme.sh` | sourced by `colors.sh` |
+| Hyprland, hyprlock | `.config/hypr/theme.conf` | `source =` and `$accent`-style variables |
+| Neovim | `.config/nvim/lua/theme.lua` | Gruvbox palette overrides |
+| Codex | `.config/codex/themes/current.tmTheme` | `theme = "current"` in `~/.codex/config.toml` |
+
+Starship uses named ANSI colours, so it follows the terminal palette with no file
+of its own. Restart Neovim and reload Ghostty's config after switching.
+
+To add a palette, copy `themes/cathode-amber.toml` and change the values. The
+`[ui]` roles (surface, border, muted, accent, ...) drive bars, borders and the
+editor; the `[ansi]` lists are the terminal's 16 colours.
+
 ## Agent planning
 
 Shared Pi and Claude Code planning skills live in `.agents/skills/`.
@@ -36,9 +87,8 @@ Run `:checkhealth base` and `:checkhealth mason` afterwards.
 - Install the language toolchains you use (for example Rust via rustup, Terraform,
   or a JDK for Metals) and a Nerd Font for icons.
 
-The portability changes were smoke-tested on Linux, not on a macOS host.
-Hyprland configuration elsewhere in this repository is Linux-only; do not load
-it on macOS. Shell plugins below use Nix on either platform, independently of
+Hyprland configuration is Linux-only; `scripts/install` does not link it on
+macOS. Shell plugins below use Nix on either platform, independently of
 Homebrew's Neovim installation.
 
 ## Zsh tooling

@@ -1,6 +1,6 @@
 return {
   'mawkler/modicator.nvim',
-  dependencies = 'scottmckendry/cyberdream.nvim',
+  dependencies = 'ellisonleao/gruvbox.nvim',
   init = function()
     vim.o.cursorline = false
     vim.o.number = true
