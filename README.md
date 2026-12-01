@@ -22,6 +22,21 @@ in `~/.config` as real directories, and `.gitignore` blocks them. The repository
 is public: put machine-specific settings and credentials in `~/.zshrc.local`,
 which `.zshrc` sources last and git never sees.
 
+## Secret guard
+
+This repository is public, so three layers stop credentials getting in:
+
+1. **Pre-commit hook** (`scripts/hooks/pre-commit`, enabled by `scripts/install`).
+   It refuses app-state folders and credential files, any binary that is not an
+   image (core dumps and builds hide secrets scanners cannot read), text files
+   over 1 MB, and anything gitleaks flags. Needs `gitleaks` installed.
+2. **CI** (`.github/workflows/secrets.yml`) runs gitleaks on every push and pull
+   request, catching commits from machines without the hook.
+3. **GitHub push protection** rejects pushes containing known token formats.
+
+Keep secrets in `~/.zshrc.local` and app state in `~/.config`. If a secret does
+land in a commit, rotate it first: rewriting history does not un-leak it.
+
 ## Theme
 
 Every app reads colours from one palette. Palettes live in `themes/*.toml`; the

@@ -26,6 +26,9 @@ stow ${DRY[@]+"${DRY[@]}"} --verbose=1 --dir="$ROOT" --target="$HOME" --restow "
 
 [[ ${#DRY[@]} -gt 0 ]] && exit 0
 
+# Secret guard: block credentials, app state and binaries at commit time.
+git -C "$ROOT" config core.hooksPath scripts/hooks
+
 # Ghostty: per-platform settings, included from the shared config.
 ln -sfn "platform/$platform.conf" "$ROOT/.config/ghostty/platform.conf"
 

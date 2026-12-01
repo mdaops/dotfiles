@@ -17,3 +17,4 @@
 ^/\.agents
 # Codex reads ~/.codex, so scripts/install links its theme file directly.
 ^/\.config/codex
+^/\.github

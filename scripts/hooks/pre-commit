@@ -1,0 +1,50 @@
+#!/bin/sh
+# Block commits that could leak secrets from this public repository.
+# Installed by scripts/install (git config core.hooksPath scripts/hooks).
+# In an emergency, `git commit --no-verify` skips it; CI runs gitleaks anyway.
+set -eu
+
+fail=0
+say() { printf 'pre-commit: %s\n' "$*" >&2; }
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -n "$staged" ] || exit 0
+
+# 1. App state and credential files never belong here, whatever .gitignore says.
+bad_paths=$(printf '%s\n' "$staged" | grep -E \
+  -e '^\.config/(gh|gcloud|beacon|herdr|opencode|packer|configstore|argocd|exercism|raycast|AWSVPNClient)/' \
+  -e '(^|/)(\.env(\..*)?|id_(rsa|ed25519|ecdsa)|.*\.(pem|key|p12|pfx|keystore)|credentials(\.json|\.db)?|token\.json|hosts\.yml|\.netrc|\.boto)$' \
+  -e '(^|/)core(\.[0-9]+)?$' || true)
+if [ -n "$bad_paths" ]; then
+  say "refusing app state or credential files:"; printf '  %s\n' $bad_paths >&2; fail=1
+fi
+
+# 2. Binaries: only images are allowed (core dumps and builds hide secrets
+#    that text scanners cannot see). Text files over 1 MB are also refused.
+git diff --cached --numstat --diff-filter=ACMR | while IFS="$(printf '\t')" read -r add del path; do
+  case "$path" in
+    *.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.ico) continue ;;
+  esac
+  if [ "$add" = "-" ]; then
+    say "refusing binary file: $path"; echo 1 > "${TMPDIR:-/tmp}/.dotfiles-hook-fail.$$"
+  elif [ "$(git cat-file -s ":$path")" -gt 1048576 ]; then
+    say "refusing file over 1 MB: $path"; echo 1 > "${TMPDIR:-/tmp}/.dotfiles-hook-fail.$$"
+  fi
+done
+if [ -f "${TMPDIR:-/tmp}/.dotfiles-hook-fail.$$" ]; then
+  rm -f "${TMPDIR:-/tmp}/.dotfiles-hook-fail.$$"; fail=1
+fi
+
+# 3. Secret patterns in the staged content.
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --log-level=warn; then
+    say "gitleaks found a likely secret (shown redacted above)"; fail=1
+  fi
+else
+  say "gitleaks is not installed (brew install gitleaks / pacman -S gitleaks)"; fail=1
+fi
+
+if [ "$fail" -ne 0 ]; then
+  say "commit blocked. Move secrets to ~/.zshrc.local or app state to ~/.config."
+  exit 1
+fi
