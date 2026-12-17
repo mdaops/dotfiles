@@ -2,6 +2,63 @@
 -- writes lua/theme.lua, and Gruvbox draws the highlight groups from it.
 -- Gruvbox is the base because its warm, low-contrast layout suits most
 -- palettes; switching theme is `scripts/theme <name>`, then restart Neovim.
+local function highlights(theme)
+  local ui = theme.ui
+  local dim = theme.gruvbox.light4 -- secondary text that must stay readable
+  local line = theme.gruvbox.dark4 -- float outlines
+  local match = { fg = ui.accent, bold = true }
+  local selected = { bg = ui.selection_bg }
+  local title = { fg = ui.accent, bg = ui.background, bold = true }
+  local border = { fg = line, bg = ui.background }
+
+  return {
+    CursorLineNr = { fg = ui.accent, bold = true },
+    Visual = selected,
+    WinSeparator = { fg = ui.border },
+
+    -- Floats share the editor background, so only the outline separates them.
+    NormalFloat = { fg = ui.foreground, bg = ui.background },
+    FloatBorder = border,
+    FloatTitle = title,
+    FloatFooter = { fg = dim, bg = ui.background },
+    Pmenu = { fg = ui.foreground, bg = ui.surface },
+    PmenuSel = { fg = ui.selection_fg, bg = ui.selection_bg, bold = true },
+
+    -- Gruvbox reverses these, which would invert lualine's colours.
+    StatusLine = { fg = dim, bg = ui.background, reverse = false },
+    StatusLineNC = { fg = ui.muted, bg = ui.background, reverse = false },
+
+    -- Snacks links most secondary text to NonText, which is near-invisible here.
+    SnacksPickerMatch = match,
+    SnacksPickerPrompt = match,
+    SnacksPickerDir = { fg = dim },
+    SnacksPickerTotals = { fg = dim },
+    SnacksPickerPathHidden = { fg = dim },
+    SnacksPickerPathIgnored = { fg = ui.muted },
+    SnacksPickerBufFlags = { fg = dim },
+    SnacksPickerKeymapRhs = { fg = dim },
+    SnacksPickerUnselected = { fg = ui.muted },
+    SnacksPickerGitStatusUntracked = { fg = dim },
+    SnacksPickerGitStatusIgnored = { fg = ui.muted },
+    SnacksPickerRow = { fg = dim },
+    SnacksPickerCol = { fg = ui.muted },
+    SnacksPickerListCursorLine = selected,
+    SnacksPickerPreviewCursorLine = selected,
+
+    TelescopeNormal = { fg = ui.foreground, bg = ui.background },
+    TelescopeBorder = border,
+    TelescopePromptBorder = border,
+    TelescopeResultsBorder = border,
+    TelescopePreviewBorder = border,
+    TelescopeTitle = title,
+    TelescopeSelection = { fg = ui.selection_fg, bg = ui.selection_bg },
+    TelescopeSelectionCaret = { fg = ui.accent, bg = ui.selection_bg },
+    TelescopeMatching = match,
+    TelescopePromptPrefix = match,
+    TelescopePromptCounter = { fg = dim },
+  }
+end
+
 return {
   {
     'ellisonleao/gruvbox.nvim',
@@ -19,12 +76,7 @@ return {
           folds = true,
         },
         palette_overrides = theme.gruvbox,
-        overrides = {
-          CursorLineNr = { fg = theme.ui.accent, bold = true },
-          Visual = { bg = theme.ui.selection_bg },
-          FloatBorder = { fg = theme.ui.border },
-          WinSeparator = { fg = theme.ui.border },
-        },
+        overrides = highlights(theme),
       }
       vim.opt.background = theme.appearance
       vim.cmd.colorscheme 'gruvbox'

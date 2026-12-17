@@ -1,5 +1,6 @@
 return { -- LSP Configuration & Plugins
   'neovim/nvim-lspconfig',
+  tag = 'v2.4.0', -- Newest release tested with the installed Neovim 0.12 dev build.
   dependencies = {
     'williamboman/mason.nvim',
     'williamboman/mason-lspconfig.nvim',
@@ -244,7 +245,7 @@ return { -- LSP Configuration & Plugins
     require('mason').setup()
 
     local mason_lsp_servers = vim.tbl_filter(function(server_name)
-      return server_name ~= 'zls'
+      return server_name ~= 'zls' and server_name ~= 'postgres_lsp'
     end, vim.tbl_keys(servers or {}))
 
     local ensure_installed = vim.deepcopy(mason_lsp_servers)
@@ -329,7 +330,7 @@ return { -- LSP Configuration & Plugins
     require('mason-lspconfig').setup {
       ensure_installed = mason_lsp_servers,
       automatic_enable = {
-        exclude = vim.tbl_keys(servers or {}),
+        exclude = vim.list_extend(vim.tbl_keys(servers or {}), { 'ts_ls' }), -- vtsls handles TypeScript.
       },
     }
   end,
