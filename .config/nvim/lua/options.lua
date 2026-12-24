@@ -1,4 +1,4 @@
-vim.filetype.add { extension = { wit = 'wit', mdx = 'mdx' } }
+vim.filetype.add { extension = { wit = 'wit', mdx = 'mdx', blood = 'blood' } }
 
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '

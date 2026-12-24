@@ -7,6 +7,12 @@ vim.api.nvim_create_autocmd('FileType', {
   command = 'setlocal commentstring=#\\ %s',
 })
 
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'blood',
+  desc = 'blood commentstring configuration',
+  command = 'setlocal commentstring=//\\ %s',
+})
+
 local indentation = augroup('identation', { clear = true })
 
 vim.api.nvim_create_autocmd('BufWritePre', {

@@ -278,6 +278,18 @@ return { -- LSP Configuration & Plugins
       vim.lsp.enable 'wit'
     end
 
+    -- Blood's language server ships inside the compiler.
+    local blood = executable('blood', '~/.blood/bin/blood')
+    if blood then
+      vim.lsp.config('blood', {
+        cmd = { blood, 'lsp' },
+        capabilities = capabilities,
+        filetypes = { 'blood' },
+        root_markers = { 'package.blood', 'workspace.blood', '.git' },
+      })
+      vim.lsp.enable 'blood'
+    end
+
     local function start_sql_servers(args)
       local bufnr = args and args.buf or vim.api.nvim_get_current_buf()
       if vim.bo[bufnr].filetype ~= 'sql' then
