@@ -13,6 +13,7 @@ local function highlights(theme)
 
   local groups = {
     Comment = { fg = ui.comment, italic = true },
+    LspInlayHint = { fg = ui.comment, bg = 'none' },
     CursorLineNr = { fg = ui.accent, bold = true },
     Visual = selected,
     WinSeparator = { fg = ui.border },
