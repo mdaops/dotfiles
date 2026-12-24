@@ -88,6 +88,8 @@ return {
           folds = true,
         },
         palette_overrides = theme.gruvbox,
+        -- Under WSL, let Windows Terminal's transparency and wallpaper show through.
+        transparent_mode = vim.fn.has 'wsl' == 1,
         overrides = highlights(theme),
       }
       vim.opt.background = theme.appearance
