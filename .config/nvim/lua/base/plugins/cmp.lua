@@ -14,6 +14,7 @@ return {
     'saadparwaiz1/cmp_luasnip',
     'hrsh7th/cmp-nvim-lsp',
     'hrsh7th/cmp-path',
+    'hrsh7th/cmp-buffer',
   },
   config = function()
     local cmp = require 'cmp'
@@ -80,6 +81,8 @@ return {
             nvim_lsp = 'LSP',
             luasnip = 'SNIP',
             path = 'PATH',
+            blood = 'BLOOD',
+            buffer = 'BUF',
           })[entry.source.name] or entry.source.name
           return vim_item
         end,
@@ -109,5 +112,27 @@ return {
         { name = 'path' },
       },
     }
+
+    -- `blood lsp` has no completion yet: use the workspace's symbols, plus
+    -- words from open Blood files for locals and fields.
+    cmp.register_source('blood', require('blood').source)
+    cmp.setup.filetype('blood', {
+      sources = {
+        { name = 'nvim_lsp' },
+        { name = 'blood' },
+        { name = 'luasnip' },
+        { name = 'path' },
+        {
+          name = 'buffer',
+          option = {
+            get_bufnrs = function()
+              return vim.tbl_filter(function(bufnr)
+                return vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].filetype == 'blood'
+              end, vim.api.nvim_list_bufs())
+            end,
+          },
+        },
+      },
+    })
   end,
 }
