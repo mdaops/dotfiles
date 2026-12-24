@@ -11,7 +11,8 @@ local function highlights(theme)
   local title = { fg = ui.accent, bg = ui.background, bold = true }
   local border = { fg = line, bg = ui.background }
 
-  return {
+  local groups = {
+    Comment = { fg = ui.comment, italic = true },
     CursorLineNr = { fg = ui.accent, bold = true },
     Visual = selected,
     WinSeparator = { fg = ui.border },
@@ -57,6 +58,16 @@ local function highlights(theme)
     TelescopePromptPrefix = match,
     TelescopePromptCounter = { fg = dim },
   }
+
+  for severity, colour in pairs(theme.diagnostics) do
+    local name = severity:sub(1, 1):upper() .. severity:sub(2)
+    for _, prefix in ipairs { 'Diagnostic', 'DiagnosticSign', 'DiagnosticFloating', 'DiagnosticVirtualText' } do
+      groups[prefix .. name] = { fg = colour }
+    end
+    groups['DiagnosticUnderline' .. name] = { undercurl = true, sp = colour }
+  end
+
+  return groups
 end
 
 return {

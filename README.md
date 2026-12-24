@@ -64,7 +64,8 @@ of its own. Restart Neovim and reload Ghostty's config after switching.
 
 To add a palette, copy `themes/cathode-amber.toml` and change the values. The
 `[ui]` roles (surface, border, muted, accent, ...) drive bars, borders and the
-editor; the `[ansi]` lists are the terminal's 16 colours.
+editor; the `[ansi]` lists are the terminal's 16 colours. `comment` and the
+`[diagnostics]` table are optional and fall back to the shared roles.
 
 ## Agent planning
 

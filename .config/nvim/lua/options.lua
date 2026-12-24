@@ -31,7 +31,9 @@ vim.opt.list = true
 vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 
 vim.opt.inccommand = 'split'
-vim.opt.cursorline = false
+-- Highlight only the line number; modicator colours it by mode.
+vim.opt.cursorline = true
+vim.opt.cursorlineopt = 'number'
 
 vim.opt.scrolloff = 10
 
