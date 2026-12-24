@@ -127,7 +127,7 @@ return { -- LSP Configuration & Plugins
       svelte = {
         settings = {},
         filetypes = { 'svelte' },
-        root_dir = require('lspconfig.util').root_pattern('svelte.config.js', 'package.json', '.git'),
+        root_markers = { 'svelte.config.js', 'package.json', '.git' },
       },
       tailwindcss = {
         settings = {},
