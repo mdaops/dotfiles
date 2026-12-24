@@ -254,8 +254,10 @@ return { -- LSP Configuration & Plugins
         cmd = { blood, 'lsp' },
         capabilities = capabilities,
         filetypes = { 'blood' },
-        root_markers = { 'package.blood', 'workspace.blood', '.git' },
+        -- In order: one server per workspace, not one per package.
+        root_markers = { 'workspace.blood', 'package.blood', '.git' },
       })
+      require('blood').setup(blood)
       vim.lsp.enable 'blood'
     end
 
