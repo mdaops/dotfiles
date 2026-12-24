@@ -74,41 +74,92 @@ def ghostty(p):
     return "\n".join(lines) + "\n"
 
 
+# Nerd Font glyphs, written as escapes because editors and copy-paste drop them.
+CAP_L, CAP_R = "\ue0b6", "\ue0b4"  # rounded pill ends
+ICONS = {"session": "\uf489", "prefix": "\uf11c", "copy": "\uf0c5", "zoom": "\uf00e", "bell": "\uf0f3",
+         "sync": "\uf0c1", "dir": "\uf07b", "cpu": "\uf4bc", "clock": "\uf017"}
+
+
 def tmux(p):
-    a = p["ansi"]
+    a, i = p["ansi"], ICONS
     bg, fg, acc, alt = p["background"], p["foreground"], p["accent"], p["accent_alt"]
-    sur, bor, mut = p["surface"], p["border"], p["muted"]
-    sep = f"#[fg={mut}]│"
+    sur, bor, dim, ok, err = p["surface"], p["border"], p["comment"], p["ok"], p["error"]
+
+    def when(cond, yes, no=""):
+        return f"#{{?{cond},{yes},{no}}}"
+
+    def pill(icon, text, colour):
+        """Coloured icon cap followed by text on a raised surface."""
+        return (f"#[fg={colour} bg=default]{CAP_L}#[fg={bg} bg={colour}]{icon} "
+                f"#[fg={fg} bg={sur}] {text}#[fg={sur} bg=default]{CAP_R}")
+
+    # The session pill doubles as the mode indicator.
+    mode = when("client_prefix", alt, when("pane_in_mode", ok, acc))
+    mode_icon = when("client_prefix", i["prefix"], when("pane_in_mode", i["copy"], i["session"]))
+    left = f"#[fg={mode} bg=default]{CAP_L}#[fg={bg} bg={mode} bold]{mode_icon}  #S#[fg={mode} bg=default nobold]{CAP_R}  "
+
+    title = "#{=/24/…:pane_title}"
+    flags = (when("window_zoomed_flag", f" {i['zoom']} ") + when("pane_synchronized", f" {i['sync']} "))
+    alert = when("window_bell_flag", f"#[fg={err}]{i['bell']} ", when("window_activity_flag", f"#[fg={alt}]● "))
+    tab = f"#[fg={dim} bg=default] {alert}#I {title}{flags} "
+    current = (f"#[fg={acc} bg=default]{CAP_L}#[fg={bg} bg={acc} bold]#I "
+               f"#[fg={p['selection_fg']} bg={bor}] {title}#[fg={acc}]{flags}#[fg={bor} bg=default nobold]{CAP_R}")
+
+    right = " ".join([
+        pill(i["dir"], "#{=/20/…:#{b:pane_current_path}}", a[5]),
+        pill(i["cpu"], "#{cpu_percentage}", ok),
+        pill(i["clock"], "%H:%M", acc),
+    ])
+    battery = pill("#{battery_icon}", "#{battery_percentage}", alt)
+    has_battery = "ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || pmset -g batt 2>/dev/null | grep -q InternalBattery"
+
     return header(p) + f"""
+# Copy mode, search and messages
 set -g mode-style "fg={p['selection_fg']},bg={p['selection_bg']}"
+set -g copy-mode-match-style "fg={fg},bg={bor}"
+set -g copy-mode-current-match-style "fg={bg},bg={acc},bold"
 set -g message-style "fg={acc},bg={sur}"
 set -g message-command-style "fg={acc},bg={sur}"
+set -g clock-mode-colour "{acc}"
+set -g display-panes-colour "{dim}"
+set -g display-panes-active-colour "{acc}"
+
+# Panes, popups and menus. -q skips options that older tmux lacks.
 set -g pane-border-style "fg={bor}"
 set -g pane-active-border-style "fg={acc}"
-set -g clock-mode-colour "{acc}"
+set -gq popup-border-lines rounded
+set -gq popup-border-style "fg={acc}"
+set -gq menu-border-lines rounded
+set -gq menu-border-style "fg={bor}"
+set -gq menu-style "fg={fg},bg={sur}"
+set -gq menu-selected-style "fg={bg},bg={acc},bold"
 
 # Keep pane and status backgrounds transparent to the terminal.
 set -g allow-passthrough on
 set -g window-style "bg=default"
 set -g window-active-style "bg=default"
+
+# Status bar: session/mode pill, tabs, then folder, CPU and clock.
 set -g status on
-set -g status-style "fg={fg},bg=default"
+set -g status-interval 5
 set -g status-justify left
+set -g status-style "fg={fg},bg=default"
 set -g status-left-style default
 set -g status-right-style default
-set -g window-status-style "fg={fg},bg=default"
-set -g window-status-current-style "fg={acc},bg=default"
-set -g window-status-activity-style "fg={alt},bg=default"
-set -g window-status-bell-style "fg={p['error']},bg=default"
-set -g window-status-separator " "
-set -g window-status-format "#[fg={sur},bg=default]#[fg={fg},bg={sur}] #I #T #[fg={sur},bg=default]"
-set -g window-status-current-format "#[fg={acc},bg=default]#[fg={bg},bg={acc},bold] #I #T #[fg={acc},bg=default,nobold]"
-
-# Application, CPU, session, uptime, and battery status.
+set -g status-left-length 60
 set -g status-right-length 150
-set -g status-left-length 100
-set -g status-left ""
-set -g status-right "#[fg={acc}] #{{pane_current_command}} {sep}#[fg={p['ok']}] CPU #{{cpu_percentage}} {sep}#[fg={a[5]}] #S {sep}#[fg={alt}] #(uptime -p) {sep}#[fg={a[4]}] #{{battery_icon}} #{{battery_percentage}} "
+set -g window-status-style default
+set -g window-status-current-style default
+set -g window-status-activity-style default
+set -g window-status-bell-style default
+set -g window-status-separator ""
+set -g window-status-format "{tab}"
+set -g window-status-current-format "{current}"
+set -g status-left "{left}"
+set -g status-right "{right}"
+if-shell "{has_battery}" {{
+  set -ga status-right " {battery}"
+}}
 """
 
 
