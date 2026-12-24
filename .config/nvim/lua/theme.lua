@@ -12,10 +12,17 @@ return {
     surface = '#241a0e',
     border = '#4a3212',
     muted = '#7a6238',
+    comment = '#a98b59',
     accent = '#ffb642',
     accent_alt = '#f2925f',
     error = '#e8763f',
     ok = '#b8a83f',
+  },
+  diagnostics = {
+    error = '#e5534b',
+    warn = '#ffb642',
+    info = '#c98d4f',
+    hint = '#7fae9a',
   },
   ansi = { '#241a0e', '#e8763f', '#b8a83f', '#ffb642', '#c98d4f', '#cf8a62', '#d4a852', '#cfa972', '#7a6238', '#f2925f', '#d0c05e', '#ffcc70', '#dca86e', '#e2a67f', '#e7c077', '#ffe8c2', },
   gruvbox = {

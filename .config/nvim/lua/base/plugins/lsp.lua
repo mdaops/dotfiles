@@ -1,44 +1,13 @@
 return { -- LSP Configuration & Plugins
   'neovim/nvim-lspconfig',
-  tag = 'v2.4.0', -- Newest release tested with the installed Neovim 0.12 dev build.
   dependencies = {
     'williamboman/mason.nvim',
     'williamboman/mason-lspconfig.nvim',
     'WhoIsSethDaniel/mason-tool-installer.nvim',
-    'simrat39/inlay-hints.nvim',
     { 'j-hui/fidget.nvim', opts = {} },
-    { 'folke/neodev.nvim', opts = {} },
+    { 'folke/lazydev.nvim', ft = 'lua', opts = {} },
   },
   config = function()
-    local hover = vim.lsp.handlers.hover
-    local hover_opts = function()
-      local width = vim.api.nvim_win_get_width(0)
-      local height = vim.api.nvim_win_get_height(0)
-
-      local max_width = math.min(80, math.max(20, math.floor(width * 0.6)))
-      local max_height = math.min(20, math.max(8, math.floor(height * 0.5)))
-
-      if width > 8 then
-        max_width = math.min(max_width, width - 4)
-      end
-
-      if height > 4 then
-        max_height = math.min(max_height, height - 2)
-      end
-
-      return {
-        border = 'rounded',
-        focusable = false,
-        max_width = max_width,
-        max_height = max_height,
-      }
-    end
-
-    vim.lsp.handlers['textDocument/hover'] = function(err, result, ctx, config)
-      config = vim.tbl_deep_extend('force', hover_opts(), config or {})
-      return hover(err, result, ctx, config)
-    end
-
     vim.api.nvim_create_autocmd('LspAttach', {
       group = vim.api.nvim_create_augroup('kickstart-lsp-attach', { clear = true }),
       callback = function(event)
@@ -158,7 +127,7 @@ return { -- LSP Configuration & Plugins
       svelte = {
         settings = {},
         filetypes = { 'svelte' },
-        root_dir = require('lspconfig.util').root_pattern('svelte.config.js', 'package.json', '.git'),
+        root_markers = { 'svelte.config.js', 'package.json', '.git' },
       },
       tailwindcss = {
         settings = {},
@@ -276,6 +245,18 @@ return { -- LSP Configuration & Plugins
         root_markers = { 'wit.toml', '.git' },
       })
       vim.lsp.enable 'wit'
+    end
+
+    -- Blood's language server ships inside the compiler.
+    local blood = executable('blood', '~/.blood/bin/blood')
+    if blood then
+      vim.lsp.config('blood', {
+        cmd = { blood, 'lsp' },
+        capabilities = capabilities,
+        filetypes = { 'blood' },
+        root_markers = { 'package.blood', 'workspace.blood', '.git' },
+      })
+      vim.lsp.enable 'blood'
     end
 
     local function start_sql_servers(args)

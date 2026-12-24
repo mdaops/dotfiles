@@ -1,4 +1,4 @@
-vim.filetype.add { extension = { wit = 'wit', mdx = 'mdx' } }
+vim.filetype.add { extension = { wit = 'wit', mdx = 'mdx', blood = 'blood' } }
 
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
@@ -31,7 +31,9 @@ vim.opt.list = true
 vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 
 vim.opt.inccommand = 'split'
-vim.opt.cursorline = false
+-- Highlight only the line number; modicator colours it by mode.
+vim.opt.cursorline = true
+vim.opt.cursorlineopt = 'number'
 
 vim.opt.scrolloff = 10
 

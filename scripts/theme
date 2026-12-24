@@ -47,8 +47,13 @@ def load(name):
     ansi = t["ansi"]["normal"] + t["ansi"]["bright"]
     if len(ansi) != 16:
         sys.exit(f"theme: {path.name} needs 8 normal and 8 bright ansi colours")
-    return {"id": name, "name": t["name"], "appearance": t.get("appearance", "dark"),
-            **t["colors"], **t["ui"], "ansi": ansi}
+    p = {"id": name, "name": t["name"], "appearance": t.get("appearance", "dark"),
+         **t["colors"], **t["ui"], "ansi": ansi}
+    # Optional roles: palettes that leave these out keep the shared colours.
+    p.setdefault("comment", p["muted"])
+    p["diagnostics"] = {"error": p["error"], "warn": p["accent"], "info": ansi[4], "hint": ansi[6],
+                        **t.get("diagnostics", {})}
+    return p
 
 
 def header(p, comment="#"):
@@ -155,11 +160,11 @@ def nvim(p):
         return "".join(f"    {k} = '{v}',\n" for k, v in d.items())
 
     ui = {k: p[k] for k in ["background", "foreground", "cursor", "selection_bg", "selection_fg",
-                            "surface", "border", "muted", "accent", "accent_alt", "error", "ok"]}
+                            "surface", "border", "muted", "comment", "accent", "accent_alt", "error", "ok"]}
     ansi = "".join(f"'{c}', " for c in a)
     return (header(p, "--") +
             f"return {{\n  id = '{p['id']}',\n  name = '{p['name']}',\n  appearance = '{p['appearance']}',\n"
-            f"  ui = {{\n{table(ui)}  }},\n  ansi = {{ {ansi}}},\n"
+            f"  ui = {{\n{table(ui)}  }},\n  diagnostics = {{\n{table(p['diagnostics'])}  }},\n  ansi = {{ {ansi}}},\n"
             f"  gruvbox = {{\n{table(gruvbox)}  }},\n}}\n")
 
 
@@ -167,7 +172,7 @@ def tmtheme(p):
     """TextMate theme for tools such as Codex and bat."""
     a = p["ansi"]
     scopes = [
-        ("Comment", "comment", p["muted"], "italic"),
+        ("Comment", "comment", p["comment"], "italic"),
         ("String", "string", a[2], ""),
         ("Number, constant", "constant, constant.numeric, constant.language", a[5], ""),
         ("Keyword", "keyword, storage, storage.type", a[1], ""),

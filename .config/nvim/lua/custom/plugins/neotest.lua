@@ -5,14 +5,12 @@ return {
     'nvim-lua/plenary.nvim',
     'antoinemadec/FixCursorHold.nvim',
     'nvim-treesitter/nvim-treesitter',
-    'jfpedroza/neotest-elixir',
     'nvim-neotest/neotest-plenary',
     { 'fredrikaverpil/neotest-golang', version = '*' }, -- Installation
   },
   opts = {
     adapters = {
       ['neotest-plenary'] = {},
-      ['neotest-elixir'] = {},
       ['neotest-golang'] = {},
     },
   },
